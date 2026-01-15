@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Issue Management Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; }
+        .sidebar { height: 100vh; background: #2c3e50; color: white; padding-top: 20px; position: fixed; width: 16.6%; }
+        main { margin-left: 16.6%; }
+        .card { border-radius: 10px; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-5px); }
+        .section { display: none; } 
+        .section.active { display: block; } 
+        .active-link { background: #34495e; }
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .history-log { font-size: 0.85rem; max-height: 150px; overflow-y: auto; background: #f8f9fa; padding: 10px; border-radius: 5px; }
+        .completed { text-decoration: line-through; opacity: 0.6; }
+        .stat-icon { font-size: 2rem; opacity: 0.3; }
+    </style>
+</head>
+<body>
+
+<div id="login-overlay">
+    <div class="card p-4" style="width: 350px;">
+        <h4 class="text-center mb-4">System Login</h4>
+        <div class="mb-3"><label class="form-label">Username</label><input type="text" id="loginUser" class="form-control"></div>
+        <div class="mb-3"><label class="form-label">Password</label><input type="password" id="loginPass" class="form-control"></div>
+        <button class="btn btn-primary w-100" onclick="handleLogin()">Login</button>
+        <p class="text-muted small mt-2 text-center">Root: root / r@@t</p>
+    </div>
+</div>
+
+<div class="container-fluid">
+    <div class="row">
+        <nav class="col-md-2 sidebar">
+            <h4 class="text-center">Task Manager</h4>
+            <hr>
+            <ul class="nav flex-column" id="sidebarNav">
+                <li class="nav-item"><a class="nav-link text-white active-link" href="#" data-section="dashboard">Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link text-white" href="#" data-section="pending-issues">Pending Issues</a></li>
+                <li class="nav-item"><a class="nav-link text-white" href="#" data-section="mail-ack">Mail Ack</a></li>
+                <li class="nav-item"><a class="nav-link text-white" href="#" data-section="locally-up">Locally UP</a></li>
+            </ul>
+            <div class="mt-auto p-3"><button class="btn btn-outline-light btn-sm w-100" onclick="handleLogout()">Logout</button></div>
+        </nav>
+
+        <main class="col-md-10 p-4">
+            <div class="d-flex justify-content-between border-bottom pb-2 mb-4">
+                <h5>Welcome, <span id="usernameDisplay">User</span></h5>
+                <h5 id="liveClock"></h5>
+            </div>
+
+            <div id="dashboard" class="section active">
+                <div class="row g-4">
+                    <div class="col-md-4">
+                        <div class="card stat-card p-4 bg-primary text-white">
+                            <h6>Pending Issues</h6>
+                            <h2 id="count-issues">0</h2>
+                            <small>Tasks requiring attention</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card stat-card p-4 bg-success text-white">
+                            <h6>Mail Acknowledgements</h6>
+                            <h2 id="count-mails">0</h2>
+                            <small>Total entries recorded</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card stat-card p-4 bg-info text-white">
+                            <h6>Locally UP</h6>
+                            <h2 id="count-local">0</h2>
+                            <small>Active router statuses</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="card p-4">
+                        <h5>Quick Overview</h5>
+                        <p class="text-muted">Use the sidebar to manage specific categories. Summary data updates automatically as you add or remove items.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pending-issues" class="section">
+                <div class="card p-3 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="m-0">Pending Issues</h5>
+                        <button class="btn btn-primary btn-sm" onclick="showIssueModal()">+ Create Issue</button>
+                    </div>
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr><th>Issue Name</th><th>Status</th><th>Created By</th><th>Comments</th><th>Notes</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="issueTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="mail-ack" class="section">
+                <div class="card p-3 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="m-0">Mail Acknowledgement</h5>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addMailModal">+ Add Mail</button>
+                    </div>
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr><th>Date</th><th>Subject</th><th>Created By</th><th>Reminder</th><th>Status</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="mailTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="locally-up" class="section">
+                <div class="card p-3 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="m-0">Locally UP Status</h5>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addLocallyUpModal">+ Add</button>
+                    </div>
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr><th>User ID</th><th>Router Info</th><th>Created By</th><th>Status</th><th>Comment</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="locallyUpTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="user-mgmt" class="section">
+                <div class="card p-3 mb-4">
+                    <h5>User Management (Root Only)</h5>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><input type="text" id="newUsername" class="form-control" placeholder="Username"></div>
+                        <div class="col-md-4"><input type="password" id="newUserPass" class="form-control" placeholder="Password"></div>
+                        <div class="col-md-4"><button class="btn btn-primary w-100" onclick="addNewUser()">Add User</button></div>
+                    </div>
+                    <table class="table table-sm"><tbody id="userListBody"></tbody></table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div class="modal fade" id="addMailModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Add New Mail</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="mb-3"><label>Date</label><input type="date" id="mailDate" class="form-control"></div><div class="mb-3"><label>Subject</label><input type="text" id="mailSubject" class="form-control"></div><div class="mb-3"><label>Reminder Time</label><input type="time" id="mailReminder" class="form-control"></div></div><div class="modal-footer"><button type="button" class="btn btn-primary" onclick="addMail()">Add</button></div></div></div></div>
+<div class="modal fade" id="addLocallyUpModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Add Locally UP Entry</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="mb-3"><label>User ID</label><input type="text" id="userId" class="form-control"></div><div class="mb-3"><label>Router Info</label><input type="text" id="routerInfo" class="form-control"></div><div class="mb-3"><label>Status</label><select id="upStatus" class="form-select"><option value="Enable">Enable</option><option value="Disable">Disable</option></select></div><div class="mb-3"><label>Comment</label><textarea id="upComment" class="form-control"></textarea></div></div><div class="modal-footer"><button type="button" class="btn btn-primary" onclick="addLocallyUp()">Add</button></div></div></div></div>
+<div class="modal fade" id="issueModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5 id="issueModalLabel">Issue</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="editIssueId"><div class="mb-3"><label>Issue Name</label><input type="text" id="issueName" class="form-control"></div><div class="mb-3"><label>Status</label><select id="issueStatus" class="form-select"><option value="Pending">Pending</option><option value="Working">Working</option><option value="Solved">Solved</option></select></div><div class="mb-3"><label>Comment</label><input type="text" id="issueComment" class="form-control"></div><div class="mb-3"><label>Notes</label><textarea id="issueNotes" class="form-control"></textarea></div><div id="historyContainer"><h6>History</h6><div id="issueHistory" class="history-log"></div></div></div><div class="modal-footer"><button type="button" class="btn btn-primary" onclick="saveIssue()">Save</button></div></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const SUPER_USER = "root", SUPER_PASS = "r@@t";
+    let issues = JSON.parse(localStorage.getItem('pending_issues')) || [];
+    let mails = JSON.parse(localStorage.getItem('mails')) || [];
+    let locallyUpItems = JSON.parse(localStorage.getItem('locallyUpItems')) || [];
+
+    // Dashboard Update Logic
+    function updateDashboardSummary() {
+        document.getElementById('count-issues').innerText = issues.length;
+        document.getElementById('count-mails').innerText = mails.length;
+        document.getElementById('count-local').innerText = locallyUpItems.length;
+    }
+
+    // AUTH
+    function handleLogin() {
+        const u = document.getElementById('loginUser').value, p = document.getElementById('loginPass').value;
+        const storedUsers = JSON.parse(localStorage.getItem('app_users')) || {};
+        if ((u === SUPER_USER && p === SUPER_PASS) || (storedUsers[u] === p)) {
+            sessionStorage.setItem('currentUser', u);
+            location.reload(); 
+        } else alert("Invalid Credentials");
+    }
+    function handleLogout() { sessionStorage.removeItem('currentUser'); location.reload(); }
+
+    function checkAuth() {
+        const user = sessionStorage.getItem('currentUser');
+        if (user) {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('usernameDisplay').innerText = user;
+            if (user === SUPER_USER) {
+                document.getElementById('sidebarNav').innerHTML += `<li class="nav-item"><a class="nav-link text-white" href="#" data-section="user-mgmt">Manage Users</a></li>`;
+                renderUserList();
+            }
+            setupNavigation();
+            renderIssues();
+            renderMailTable();
+            renderLocallyUpTable();
+            updateDashboardSummary();
+        }
+    }
+
+    // RENDER FUNCTIONS (Integrated with Summary Update)
+    function renderIssues() {
+        document.getElementById('issueTableBody').innerHTML = issues.map(i => `<tr><td>${i.name}</td><td><span class="badge ${i.status==='Solved'?'bg-success':i.status==='Working'?'bg-primary':'bg-warning'}">${i.status}</span></td><td><small class="text-muted">${i.createdBy || 'Unknown'}</small></td><td>${i.comment}</td><td>${i.notes}</td><td><button class="btn btn-sm btn-info" onclick="showIssueModal(${i.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteIssue(${i.id})">Del</button></td></tr>`).join('');
+        updateDashboardSummary();
+    }
+    function renderMailTable() {
+        document.getElementById('mailTableBody').innerHTML = mails.map(m => `<tr class="${m.status==='Completed'?'completed':''}"><td>${m.date}</td><td>${m.subject}</td><td><small class="text-muted">${m.createdBy || 'Unknown'}</small></td><td>${m.reminder}</td><td><span class="badge ${m.status==='Completed'?'bg-success':'bg-warning'}">${m.status}</span></td><td><button class="btn btn-sm btn-dark" onclick="toggleMail(${m.id})">Toggle</button> <button class="btn btn-sm btn-danger" onclick="deleteMail(${m.id})">Del</button></td></tr>`).join('');
+        updateDashboardSummary();
+    }
+    function renderLocallyUpTable() {
+        document.getElementById('locallyUpTableBody').innerHTML = locallyUpItems.map((item, idx) => `<tr><td>${item.userId}</td><td>${item.routerInfo}</td><td><small class="text-muted">${item.createdBy || 'Unknown'}</small></td><td><span class="badge ${item.status==='Enable'?'bg-success':'bg-danger'}">${item.status}</span></td><td>${item.comment}</td><td><button class="btn btn-sm btn-danger" onclick="deleteLocallyUp(${idx})">Del</button></td></tr>`).join('');
+        updateDashboardSummary();
+    }
+
+    // SAVE FUNCTIONS
+    function saveIssue() {
+        const id = document.getElementById('editIssueId').value;
+        const u = sessionStorage.getItem('currentUser');
+        const data = { name: document.getElementById('issueName').value, status: document.getElementById('issueStatus').value, comment: document.getElementById('issueComment').value, notes: document.getElementById('issueNotes').value };
+        if(id) {
+            const idx = issues.findIndex(x => x.id == id);
+            if(issues[idx].status !== data.status) issues[idx].history.push({time: new Date().toLocaleString(), user: u, status: data.status});
+            issues[idx] = {...issues[idx], ...data};
+        } else {
+            issues.push({id: Date.now(), ...data, createdBy: u, history: [{time: new Date().toLocaleString(), user: u, status: data.status}]});
+        }
+        localStorage.setItem('pending_issues', JSON.stringify(issues));
+        renderIssues(); bootstrap.Modal.getInstance(document.getElementById('issueModal')).hide();
+    }
+
+    function addMail() {
+        mails.push({id: Date.now(), date: document.getElementById('mailDate').value, subject: document.getElementById('mailSubject').value, reminder: document.getElementById('mailReminder').value, status: 'Pending', createdBy: sessionStorage.getItem('currentUser')});
+        localStorage.setItem('mails', JSON.stringify(mails));
+        renderMailTable(); bootstrap.Modal.getInstance(document.getElementById('addMailModal')).hide();
+    }
+
+    function addLocallyUp() {
+        locallyUpItems.push({userId: document.getElementById('userId').value, routerInfo: document.getElementById('routerInfo').value, status: document.getElementById('upStatus').value, comment: document.getElementById('upComment').value, createdBy: sessionStorage.getItem('currentUser')});
+        localStorage.setItem('locallyUpItems', JSON.stringify(locallyUpItems));
+        renderLocallyUpTable(); bootstrap.Modal.getInstance(document.getElementById('addLocallyUpModal')).hide();
+    }
+
+    // BOILERPLATE LOGIC
+    function showIssueModal(id = null) {
+        const m = new bootstrap.Modal(document.getElementById('issueModal'));
+        if(id) {
+            const i = issues.find(x => x.id === id);
+            document.getElementById('editIssueId').value = id;
+            document.getElementById('issueName').value = i.name; document.getElementById('issueStatus').value = i.status;
+            document.getElementById('issueComment').value = i.comment; document.getElementById('issueNotes').value = i.notes;
+            document.getElementById('issueHistory').innerHTML = i.history.map(h => `<div>${h.time}: ${h.user} -> ${h.status}</div>`).join('');
+        } else {
+            document.getElementById('editIssueId').value = ""; document.getElementById('issueName').value = "";
+            document.getElementById('issueStatus').value = "Pending"; document.getElementById('issueComment').value = "";
+            document.getElementById('issueNotes').value = ""; document.getElementById('issueHistory').innerHTML = "";
+        }
+        m.show();
+    }
+    function deleteIssue(id) { if(confirm("Delete?")){ issues = issues.filter(x => x.id !== id); localStorage.setItem('pending_issues', JSON.stringify(issues)); renderIssues(); } }
+    function deleteMail(id) { mails = mails.filter(x => x.id !== id); localStorage.setItem('mails', JSON.stringify(mails)); renderMailTable(); }
+    function deleteLocallyUp(idx) { locallyUpItems.splice(idx, 1); localStorage.setItem('locallyUpItems', JSON.stringify(locallyUpItems)); renderLocallyUpTable(); }
+    function toggleMail(id) { const m = mails.find(x => x.id === id); m.status = m.status === 'Completed' ? 'Pending' : 'Completed'; localStorage.setItem('mails', JSON.stringify(mails)); renderMailTable(); }
+    function addNewUser() { const u = document.getElementById('newUsername').value, p = document.getElementById('newUserPass').value; let users = JSON.parse(localStorage.getItem('app_users')) || {}; users[u] = p; localStorage.setItem('app_users', JSON.stringify(users)); renderUserList(); }
+    function renderUserList() { const users = JSON.parse(localStorage.getItem('app_users')) || {}; document.getElementById('userListBody').innerHTML = Object.keys(users).map(u => `<tr><td>${u}</td><td><button class="btn btn-danger btn-sm" onclick="deleteUser('${u}')">Delete</button></td></tr>`).join(''); }
+    function deleteUser(u) { let users = JSON.parse(localStorage.getItem('app_users')) || {}; delete users[u]; localStorage.setItem('app_users', JSON.stringify(users)); renderUserList(); }
+    function setupNavigation() { document.querySelectorAll('.nav-link').forEach(link => { link.onclick = (e) => { const s = e.target.getAttribute('data-section'); document.querySelectorAll('.section').forEach(x => x.classList.remove('active')); document.getElementById(s).classList.add('active'); document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active-link')); e.target.classList.add('active-link'); }; }); }
+    setInterval(() => { document.getElementById('liveClock').innerText = new Date().toLocaleString(); }, 1000);
+    window.onload = checkAuth;
+</script>
+</body>
+</html>
